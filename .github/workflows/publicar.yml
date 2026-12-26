@@ -1,4 +1,6 @@
 name: Publicar instalador
+# Cada job só tem o que precisa: quem instala pacotes não publica, quem publica não instala pacotes,
+# e quem assina não faz nenhuma das duas coisas.
 on:
   workflow_dispatch:
   push:
@@ -6,78 +8,228 @@ on:
     paths-ignore: ['**.md']
   schedule:
     - cron: '23 7 * * *'
-permissions:
-  contents: write
-concurrency: publicar
+permissions: {}
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+env:
+  SITE: https://slidevivo.vercel.app
 jobs:
+  # 1. Há versão nova? Versão já publicada não é trocada nunca: para mudar o programa, suba o número.
   nova:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
+      versao: ${{ steps.v.outputs.versao }}
       publicar: ${{ steps.v.outputs.publicar }}
     steps:
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=$(curl -fsS --retry 3 https://slidevivo.vercel.app/atualizacao/versao.json | jq -er .version)
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && gh release view "v$v" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          v=$(curl -fsS --retry 3 "$SITE/atualizacao/versao.json" | jq -er .version)
+          [[ "$v" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || { echo "::error::Número de versão estranho"; exit 1; }
+          echo "versao=$v" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$v" --silent 2>/dev/null; then
+            echo "::notice::A versão $v já foi publicada"
             echo "publicar=nao" >> "$GITHUB_OUTPUT"
           else
             echo "publicar=sim" >> "$GITHUB_OUTPUT"
           fi
-  instalador:
+
+  # 2. O que está no site é o que o código gera? Com a chave de leitura, monta o código e compara arquivo por arquivo.
+  conteudo:
     needs: nova
     if: needs.nova.outputs.publicar == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      conferido: ${{ steps.conferir.outputs.conferido }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - id: modo
+        env:
+          CHAVE: ${{ secrets.CHAVE_LEITURA_CODIGO }}
+        run: |
+          if [ -n "$CHAVE" ]; then echo "codigo=sim" >> "$GITHUB_OUTPUT"
+          else echo "::warning::Sem CHAVE_LEITURA_CODIGO: o site NÃO foi comparado com o código"; fi
+      - if: steps.modo.outputs.codigo == 'sim'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gustavogodoi-ux/apresentacaocrista
+          ssh-key: ${{ secrets.CHAVE_LEITURA_CODIGO }}
+          ref: ${{ vars.RAMO_DO_SITE || 'main' }}
+          path: codigo
+          fetch-depth: 0
+          persist-credentials: false
+      # Este repositório é público e o código não é: a saída da montagem não vai para o registro.
+      - id: conferir
+        if: steps.modo.outputs.codigo == 'sim'
+        env:
+          VERSAO: ${{ needs.nova.outputs.versao }}
+          VITE_VENDAS: ${{ vars.VITE_VENDAS }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_CHAVE_PUBLICA: ${{ vars.VITE_SUPABASE_CHAVE_PUBLICA }}
+          VITE_LICENCA_CHAVE_PUBLICA: ${{ vars.VITE_LICENCA_CHAVE_PUBLICA }}
+        run: |
+          # Variável vazia na Vercel não existe; aqui também não pode existir.
+          for n in VITE_VENDAS VITE_SUPABASE_URL VITE_SUPABASE_CHAVE_PUBLICA VITE_LICENCA_CHAVE_PUBLICA; do
+            [ -n "${!n}" ] || unset "$n"
+          done
+          c=$(curl -fsS --retry 3 "$SITE/atualizacao/versao.json" | jq -er .commit)
+          [[ "$c" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::O site não diz de qual commit saiu"; exit 1; }
+          cd codigo
+          # Só vale commit que está no ramo oficial: um commit solto não serve.
+          git merge-base --is-ancestor "$c" HEAD 2>/dev/null || { echo "::error::O commit do site não está no ramo oficial"; exit 1; }
+          git checkout -q --detach "$c"
+          [ "$(jq -r .version package.json)" = "$VERSAO" ] || { echo "::error::A versão do código não é a do site"; exit 1; }
+          diff -rq electron ../electron >/dev/null || { echo "::error::A pasta electron/ daqui não é igual à do código. Copie de novo."; exit 1; }
+          { npm ci --ignore-scripts && npm run build; } >"$RUNNER_TEMP/montagem.log" 2>&1 || { echo "::error::O código não montou (rode npm run build no computador para ver o motivo)"; exit 1; }
+          cd ..
+          node scripts/conferir-site.mjs codigo/dist
+          echo "conferido=sim" >> "$GITHUB_OUTPUT"
+      - name: Baixa os arquivos do site
+        env:
+          LISTA: ${{ steps.conferir.outputs.conferido == 'sim' && 'codigo/dist/atualizacao' || '' }}
+        run: |
+          npm run baixar
+          rm -rf codigo
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: conteudo
+          path: |
+            dist
+            lista
+            latest.json
+            notas.md
+          retention-days: 3
+          if-no-files-found: error
+
+  # 3. Monta e testa. Instala pacotes de fora, por isso só lê.
+  montar:
+    needs: [nova, conteudo]
     runs-on: windows-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run baixar
-      # Assinatura digital: liga sozinha quando os dois segredos existirem.
-      - name: Certificado
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: conteudo
+          path: conteudo
+      - run: npm ci --ignore-scripts
+      - env:
+          VERSAO: ${{ needs.nova.outputs.versao }}
+        run: |
+          mv conteudo/dist dist
+          npm pkg set "version=$VERSAO"
+      # Assinatura digital: liga sozinha quando os dois segredos existirem, e só este passo os vê.
+      - name: Monta o instalador
         env:
-          LINK: ${{ secrets.WIN_CSC_LINK }}
-          PASS: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-        run: |
-          if [ -n "$LINK" ]; then
-            { echo "CSC_LINK=$LINK"; echo "CSC_KEY_PASSWORD=$PASS"; } >> "$GITHUB_ENV"
-          else
-            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
-          fi
-      - run: npm run instalador
-      - name: Instala e abre o programa (teste)
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: npm run instalador
+      - run: node scripts/conferir-fusiveis.cjs release/win-unpacked/HolyStage.exe
+      - name: Instala por cima da 1.4 e abre (teste)
         shell: pwsh
+        run: ./scripts/teste-instalado.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: instalador
+          path: release/HolyStage-Instalador.exe
+          retention-days: 3
+          if-no-files-found: error
+
+  # 4. Assina a lista de atualização, depois do "sim" do dono (ambiente "assinatura"). Nenhum pacote de fora aqui.
+  assinar:
+    needs: [nova, conteudo, montar]
+    if: vars.ASSINAR == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: assinatura
+    permissions:
+      contents: read
+    steps:
+      - name: Só assina o que foi comparado com o código
+        env:
+          CONFERIDO: ${{ needs.conteudo.outputs.conferido }}
+        run: '[ "$CONFERIDO" = sim ] || { echo "::error::O site não foi comparado com o código: não assino"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: conteudo
+          path: conteudo
+      - env:
+          CHAVE_ATUALIZACAO: ${{ secrets.CHAVE_ATUALIZACAO }}
+        run: node scripts/assinar-atualizacao.mjs conteudo/lista atualizacao.assinada
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: assinatura
+          path: atualizacao.assinada
+          retention-days: 3
+          if-no-files-found: error
+
+  # 5. Publica: rascunho até estar completa. Único job que escreve; não baixa código nem pacotes.
+  publicar:
+    needs: [nova, conteudo, montar, assinar]
+    if: >-
+      !cancelled() && needs.montar.result == 'success' &&
+      (needs.assinar.result == 'success' || (needs.assinar.result == 'skipped' && vars.ASSINAR != 'sim'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: tudo
+      - name: Junta os arquivos
         run: |
-          $dir = "$env:RUNNER_TEMP\SlideVivoTeste"
-          Start-Process (Get-Item release/SlideVivo-Instalador.exe).FullName -ArgumentList '/S', "/D=$dir" -Wait
-          $app = "$dir\SlideVivo.exe"
-          if (-not (Test-Path $app)) { throw "SlideVivo.exe nao foi instalado" }
-          $p = Start-Process $app -PassThru
-          Start-Sleep -Seconds 15
-          $p.Refresh()
-          if ($p.HasExited) { throw "O programa fechou sozinho (codigo $($p.ExitCode))" }
-          Stop-Process -Id $p.Id -Force
+          mkdir release
+          mv tudo/instalador/HolyStage-Instalador.exe tudo/conteudo/latest.json release/
+          [ ! -f tudo/assinatura/atualizacao.assinada ] || mv tudo/assinatura/atualizacao.assinada release/
+          cd release
+          # O mesmo arquivo com o nome antigo: os links já distribuídos continuam baixando.
+          cp HolyStage-Instalador.exe SlideVivo-Instalador.exe
+          for f in HolyStage SlideVivo; do sha256sum "$f-Instalador.exe" | tee "$f-Instalador.exe.sha256"; done
+          printf '**SHA-256 do instalador:** `%s`\n' "$(cut -d' ' -f1 HolyStage-Instalador.exe.sha256)" >> ../tudo/conteudo/notas.md
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
       - name: Publica
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSAO: ${{ needs.nova.outputs.versao }}
         run: |
-          v=$(jq -er .version latest.json)
-          cp latest.json release/
-          cd release
-          sha256sum SlideVivo-Instalador.exe | tee SlideVivo-Instalador.exe.sha256
-          printf '**SHA-256 do instalador:** `%s`\n' "$(cut -d' ' -f1 SlideVivo-Instalador.exe.sha256)" >> ../notas.md
-          files=(SlideVivo-Instalador.exe SlideVivo-Instalador.exe.sha256 latest.json)
-          if gh release view "v$v" >/dev/null 2>&1; then
-            gh release upload "v$v" "${files[@]}" --clobber
-            gh release edit "v$v" --notes-file ../notas.md --latest
-          else
-            gh release create "v$v" "${files[@]}" --title "SlideVivo $v" --notes-file ../notas.md --target "$GITHUB_SHA" --latest
-          fi
+          # Rascunho que sobrou de uma tentativa que parou no meio.
+          gh api --paginate "repos/$GH_REPO/releases" --jq ".[] | select(.draft and .tag_name == \"v$VERSAO\") | .id" |
+            while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
+          gh release create "v$VERSAO" release/* --draft --title "HolyStage $VERSAO" --notes-file tudo/conteudo/notas.md --target "$GITHUB_SHA"
+          tem=$(gh release view "v$VERSAO" --json assets --jq '.assets | length')
+          [ "$tem" = "$(find release -type f | wc -l)" ] || { echo "::error::Faltou arquivo; ficou em rascunho"; exit 1; }
+          gh release edit "v$VERSAO" --draft=false --latest

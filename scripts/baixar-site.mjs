@@ -1,4 +1,7 @@
-/** Baixa do site a versão publicada do SlideVivo e confere cada arquivo pelo SHA-256 da lista. */
+/**
+ * Baixa do site a versão publicada do HolyStage e confere cada arquivo pelo SHA-256 da lista.
+ * Com LISTA=<pasta>, a lista vem de lá (a que saiu do código, já conferida) e o site só entrega os arquivos.
+ */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,13 +21,16 @@ async function get(path) {
   }
 }
 
-const latest = JSON.parse(await get('atualizacao/versao.json'));
-const list = JSON.parse(await get('atualizacao/arquivos.json'));
+const lista = (name) => (process.env.LISTA ? readFileSync(join(process.env.LISTA, name)) : get(`atualizacao/${name}`));
+const versao = await lista('versao.json');
+const arquivos = await lista('arquivos.json');
+const latest = JSON.parse(versao);
+const list = JSON.parse(arquivos);
 if (!/^\d+\.\d+\.\d+$/.test(latest.version) || latest.version !== list.version) throw new Error('Site no meio de uma publicação. Tente de novo.');
 for (const { path } of list.files) {
   if (!/^[\w@.-]+(\/[\w@.-]+)*$/.test(path) || path.split('/').some((p) => /^\.+$/.test(p))) throw new Error(`Caminho estranho: ${path}`);
-  // Só a Bíblia Livre (CC BY 4.0) pode ir no instalador público.
-  if (/biblia/i.test(path) && path !== 'biblia/blivre.json') throw new Error(`Não pode ir no instalador: ${path}`);
+  // Nenhum texto bíblico vai no instalador.
+  if (/(biblia|blivre|_dados|arc\.json)/i.test(path)) throw new Error(`Não pode ir no instalador: ${path}`);
 }
 
 rmSync('dist', { recursive: true, force: true });
@@ -41,10 +47,13 @@ await Promise.all(
   }),
 );
 
-const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-writeFileSync('package.json', `${JSON.stringify({ ...pkg, version: latest.version }, null, 2)}\n`);
 const { added = [], improved = [], fixed = [] } = latest.changes ?? {};
 const part = (title, items) => (items.length ? `### ${title}\n${items.map((i) => `- ${i}`).join('\n')}\n\n` : '');
 writeFileSync('notas.md', part('Novidades', added) + part('Melhorias', improved) + part('Correções', fixed));
-writeFileSync('latest.json', JSON.stringify(latest, null, 2));
-console.log(`SlideVivo ${latest.version}: ${list.files.length} arquivos conferidos`);
+// O commit do repositório de código não interessa a quem baixa.
+writeFileSync('latest.json', JSON.stringify({ ...latest, commit: undefined }, null, 2));
+// A lista exata que vai ser assinada.
+mkdirSync('lista', { recursive: true });
+writeFileSync('lista/versao.json', versao);
+writeFileSync('lista/arquivos.json', arquivos);
+console.log(`HolyStage ${latest.version}: ${list.files.length} arquivos conferidos`);

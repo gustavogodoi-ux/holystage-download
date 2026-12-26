@@ -1,17 +1,23 @@
-# SlideVivo para Windows
+# HolyStage para Windows
 
-Projeção de letras, Bíblia, vídeos e avisos para igrejas. 100% gratuito por enquanto.
+Projeção de letras, passagens, vídeos e avisos para igrejas. 100% gratuito por enquanto. É o novo nome do SlideVivo: quem já usa instala por cima, e as músicas e os cultos continuam lá.
 
-**[Baixar o instalador](https://github.com/gustavogodoi-ux/slidevivo-download/releases/latest/download/SlideVivo-Instalador.exe)** · [Conhecer o SlideVivo](https://slidevivo.vercel.app/) · [Testar no navegador](https://slidevivo.vercel.app/app)
+**[Baixar o instalador](https://github.com/gustavogodoi-ux/slidevivo-download/releases/latest/download/HolyStage-Instalador.exe)** · [Conhecer o HolyStage](https://holystage.vercel.app/) · [Testar no navegador](https://holystage.vercel.app/app)
 
 O programa ainda não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir. Baixe somente por este endereço. Para conferir o arquivo, compare o resultado do comando abaixo com o SHA-256 publicado em [Releases](https://github.com/gustavogodoi-ux/slidevivo-download/releases/latest):
 
 ```powershell
-Get-FileHash SlideVivo-Instalador.exe
+Get-FileHash HolyStage-Instalador.exe
 ```
 
-A Bíblia Livre (BLIVRE), incluída no programa, é © 2018 Diego Santos, Mario Sérgio e Marco Teles, licença CC BY 4.0 Brasil.
+Quem usa o GitHub CLI pode também confirmar que o arquivo saiu deste repositório:
+
+```powershell
+gh attestation verify HolyStage-Instalador.exe --repo gustavogodoi-ux/slidevivo-download
+```
 
 Projeto desenvolvido por Gustavo Godoi, da Igreja O Brasil Para Cristo de São Sebastião do Paraíso (MG). Dúvidas e problemas: [WhatsApp (35) 99882-2288](https://wa.me/5535998822288).
+
+`SlideVivo-Instalador.exe` é o mesmo arquivo, mantido para os links antigos.
 
 © 2026 Gustavo Godoi. Todos os direitos reservados.

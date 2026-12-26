@@ -2,7 +2,7 @@
   "name": "slidevivo",
   "private": true,
   "version": "0.0.0",
-  "description": "SlideVivo — projeção para cultos",
+  "description": "HolyStage — projeção para cultos",
   "author": "Gustavo Godoi",
   "main": "electron/main.cjs",
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "br.slidevivo.app",
-    "productName": "SlideVivo",
+    "productName": "HolyStage",
     "copyright": "© 2026 Gustavo Godoi",
     "directories": {
       "output": "release",
@@ -28,6 +28,14 @@
     ],
     "asar": true,
     "npmRebuild": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
     "electronLanguages": [
       "pt-BR",
       "en-US"
@@ -42,20 +50,21 @@
         }
       ],
       "icon": "electron/assets/icon.png",
-      "legalTrademarks": "SlideVivo"
+      "legalTrademarks": "HolyStage"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "SlideVivo",
+      "shortcutName": "HolyStage",
+      "include": "electron/assets/instalador.nsh",
       "installerLanguages": [
         "pt_BR"
       ],
       "language": "1046",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "SlideVivo-Instalador.${ext}"
+      "artifactName": "HolyStage-Instalador.${ext}"
     }
   }
 }

@@ -13,7 +13,7 @@ concurrency:
   group: publicar
   cancel-in-progress: false
 env:
-  SITE: https://slidevivo.vercel.app
+  SITE: https://theholystage.com.br
 jobs:
   # 1. Há versão nova? Versão já publicada não é trocada nunca: para mudar o programa, suba o número.
   nova:

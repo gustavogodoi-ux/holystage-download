@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SITE = process.env.SITE || 'https://slidevivo.vercel.app';
+const SITE = process.env.SITE || 'https://theholystage.com.br';
 const dist = process.argv[2] ?? 'dist';
 const local = (name) => JSON.parse(readFileSync(join(dist, 'atualizacao', name), 'utf8'));
 

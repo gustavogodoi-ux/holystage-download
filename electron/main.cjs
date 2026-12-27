@@ -49,7 +49,7 @@ protocol.registerSchemesAsPrivileged([
 
 // ---- Versão em uso: a do instalador ou a última atualização baixada ----
 const testing = (name) => (!app.isPackaged && process.env[name]) || '';
-const SITE = testing('SLIDEVIVO_SITE') || 'https://slidevivo.vercel.app';
+const SITE = testing('SLIDEVIVO_SITE') || 'https://theholystage.com.br';
 const RELEASE = 'https://github.com/gustavogodoi-ux/holystage-download/releases/latest';
 /** Sem chave configurada (chaves.cjs) a atualização continua confiando só no site, como até a 1.4. */
 const KEYS = testing('SLIDEVIVO_CHAVES') ? testing('SLIDEVIVO_CHAVES').split(',') : require('./chaves.cjs');

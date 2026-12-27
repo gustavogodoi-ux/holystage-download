@@ -1,8 +1,8 @@
 # HolyStage para Windows
 
-Projeção de letras, passagens, vídeos e avisos para igrejas. 100% gratuito por enquanto. É o novo nome do SlideVivo: quem já usa instala por cima, e as músicas e os cultos continuam lá.
+Projeção de letras, passagens, vídeos e avisos para igrejas. O programa para Windows é do Pro, liberado com uma oferta; o Grátis funciona no navegador, em https://theholystage.com.br. É o novo nome do SlideVivo: quem já usa instala por cima, e as músicas e os cultos continuam lá.
 
-**[Baixar o instalador](https://github.com/gustavogodoi-ux/holystage-download/releases/latest/download/HolyStage-Instalador.exe)** · [Conhecer o HolyStage](https://holystage.vercel.app/) · [Testar no navegador](https://holystage.vercel.app/app)
+**[Baixar o instalador](https://github.com/gustavogodoi-ux/holystage-download/releases/latest/download/HolyStage-Instalador.exe)** · [Conhecer o HolyStage](https://theholystage.com.br/) · [Testar no navegador](https://theholystage.com.br/app)
 
 O programa ainda não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir. Baixe somente por este endereço. Para conferir o arquivo, compare o resultado do comando abaixo com o SHA-256 publicado em [Releases](https://github.com/gustavogodoi-ux/holystage-download/releases/latest):
 

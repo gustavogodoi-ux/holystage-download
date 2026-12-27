@@ -1,7 +1,7 @@
 /**
  * Teste da troca de versão (teste-instalado.ps1): conversa com o programa aberto com --remote-debugging-port.
  *   node scripts/dados-instalado.mjs grava 9444     guarda uma música pelo banco do próprio programa
- *   node scripts/dados-instalado.mjs confere 9444   a música guardada antes tem de aparecer no painel
+ *   node scripts/dados-instalado.mjs confere 9444   a música continua no banco e, sem chave, o programa pede a chave (é só do Pro)
  */
 const [, , acao, porta] = process.argv;
 const TITULO = 'Musica do teste de troca';
@@ -65,7 +65,7 @@ if (acao === 'grava') {
   const m = await avalia(banco('readonly', "r = t.objectStore('songs').get('teste-de-troca');"));
   if (m?.sections?.[0]?.slides?.[0]?.[0] !== 'linha guardada antes da troca') throw new Error('A música guardada antes da troca sumiu');
   if ((await avalia("localStorage.getItem('slidevivo:teste-de-troca')")) !== '1') throw new Error('Os ajustes guardados antes da troca sumiram');
-  await tenta('A música está no banco, mas não aparece no painel', () => avalia(`document.body.innerText.includes(${JSON.stringify(TITULO)})`), 20);
+  await tenta('O programa não pediu a chave', () => avalia("document.body.innerText.includes('Sua chave do HolyStage')"), 20);
   console.log(`Versão ${versao}: música e ajustes de antes da troca continuam lá`);
 }
 ws.close();

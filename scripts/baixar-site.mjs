@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const SITE = process.env.SITE || 'https://slidevivo.vercel.app';
+const SITE = process.env.SITE || 'https://theholystage.com.br';
 
 async function get(path) {
   for (let i = 1; ; i++) {

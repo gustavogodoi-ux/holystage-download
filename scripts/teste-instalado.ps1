@@ -19,7 +19,7 @@ function Dados($acao) {
 }
 function Conferir($certo, $aviso) { if (-not $certo) { throw $aviso } }
 
-Invoke-WebRequest 'https://github.com/gustavogodoi-ux/slidevivo-download/releases/download/v1.4.0/SlideVivo-Instalador.exe' -OutFile $antigo -MaximumRetryCount 3 -RetryIntervalSec 5
+Invoke-WebRequest 'https://github.com/gustavogodoi-ux/holystage-download/releases/download/v1.4.0/SlideVivo-Instalador.exe' -OutFile $antigo -MaximumRetryCount 3 -RetryIntervalSec 5
 Conferir ((Get-FileHash $antigo).Hash -eq 'a7aa0111adb9a64b47ff6577f131a964b74623ce73411b926ef691b550863b2c') 'O instalador da 1.4.0 mudou'
 Instalar $antigo
 Start-Process (Join-Path $programas 'SlideVivo\SlideVivo.exe') -ArgumentList '--remote-debugging-port=9444'

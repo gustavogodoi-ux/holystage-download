@@ -57,6 +57,15 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      # Fecha em vez de abrir: programa que confere assinatura nunca sai sem ela, e o contrário também não.
+      - name: Assinatura coerente
+        env:
+          ASSINAR: ${{ vars.ASSINAR }}
+        run: |
+          n=$(node -p "require('./electron/chaves.cjs').length")
+          if [ "$n" -gt 0 ] && [ "$ASSINAR" != sim ]; then echo "::error::O programa tem chave, mas ASSINAR não está como sim"; exit 1; fi
+          if [ "$n" = 0 ] && [ "$ASSINAR" = sim ]; then echo "::error::ASSINAR ligado sem chave em electron/chaves.cjs"; exit 1; fi
+          if [ "$n" = 1 ]; then echo "::error::Falta a chave reserva em electron/chaves.cjs"; exit 1; fi
       - id: modo
         env:
           CHAVE: ${{ secrets.CHAVE_LEITURA_CODIGO }}

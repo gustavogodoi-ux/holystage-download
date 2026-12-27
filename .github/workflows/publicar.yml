@@ -159,7 +159,7 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: npm run instalador
       - run: node scripts/conferir-fusiveis.cjs release/win-unpacked/HolyStage.exe
-      - name: Instala por cima da 1.4 e abre (teste)
+      - name: Instala por cima da publicada e abre (teste)
         shell: pwsh
         run: ./scripts/teste-instalado.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

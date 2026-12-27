@@ -1,8 +1,8 @@
-# Faz o caminho de quem já tem o programa: instala a 1.4 publicada (ainda SlideVivo), guarda uma música, instala a
+# Faz o caminho de quem já tem o programa: instala a versão publicada hoje, guarda uma música, instala a
 # versão nova por cima com o programa aberto e confere que sobrou um programa só, com a música dentro.
 # A trava de integridade do pacote só vale no Windows: se ela estiver errada, o programa fecha sozinho e este teste falha.
 $ErrorActionPreference = 'Stop'
-$antigo = Join-Path $env:RUNNER_TEMP 'instalador-1.4.0.exe'
+$antigo = Join-Path $env:RUNNER_TEMP 'instalador-publicado.exe'
 $novo = (Get-Item release/HolyStage-Instalador.exe).FullName
 $programas = Join-Path $env:LOCALAPPDATA 'Programs'
 $atalhos = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))
@@ -19,16 +19,19 @@ function Dados($acao) {
 }
 function Conferir($certo, $aviso) { if (-not $certo) { throw $aviso } }
 
-Invoke-WebRequest 'https://github.com/gustavogodoi-ux/holystage-download/releases/download/v1.4.0/SlideVivo-Instalador.exe' -OutFile $antigo -MaximumRetryCount 3 -RetryIntervalSec 5
-Conferir ((Get-FileHash $antigo).Hash -eq 'a7aa0111adb9a64b47ff6577f131a964b74623ce73411b926ef691b550863b2c') 'O instalador da 1.4.0 mudou'
+# Sempre a última publicada: o dono pode apagar as antigas sem quebrar este teste.
+$publicado = 'https://github.com/gustavogodoi-ux/holystage-download/releases/latest/download/HolyStage-Instalador.exe'
+Invoke-WebRequest $publicado -OutFile $antigo -MaximumRetryCount 3 -RetryIntervalSec 5
+Invoke-WebRequest "$publicado.sha256" -OutFile "$antigo.sha256" -MaximumRetryCount 3 -RetryIntervalSec 5
+Conferir ((Get-FileHash $antigo).Hash -eq ((Get-Content "$antigo.sha256" -Raw).Trim() -split '\s+')[0]) 'O instalador publicado nao bate com o codigo dele'
 Instalar $antigo
-Start-Process (Join-Path $programas 'SlideVivo\SlideVivo.exe') -ArgumentList '--remote-debugging-port=9444'
+Start-Process (Join-Path $programas 'HolyStage\HolyStage.exe') -ArgumentList '--remote-debugging-port=9444'
 Dados grava
 
 # De propósito com o programa antigo aberto: o instalador tem de fechá-lo.
 Instalar $novo
-Conferir (-not (Get-Process SlideVivo -ErrorAction SilentlyContinue)) 'O programa antigo continuou aberto'
-Conferir (-not (Test-Path (Join-Path $programas 'SlideVivo'))) 'Sobrou a pasta do programa antigo'
+Conferir (-not (Get-Process HolyStage -ErrorAction SilentlyContinue)) 'O programa antigo continuou aberto'
+Conferir (-not (Test-Path (Join-Path $programas 'SlideVivo'))) 'Apareceu uma pasta com o nome antigo'
 $app = Join-Path $programas 'HolyStage\HolyStage.exe'
 if (-not (Test-Path $app)) {
   $onde = (Get-ItemProperty 'HKCU:\Software\*' -ErrorAction SilentlyContinue | Where-Object InstallLocation | ForEach-Object InstallLocation) -join ', '

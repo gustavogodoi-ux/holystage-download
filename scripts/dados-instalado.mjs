@@ -42,6 +42,7 @@ const avalia = (expression) =>
 const banco = (modo, corpo) => `new Promise((ok, falha) => {
   const abre = indexedDB.open('slidevivo');
   abre.onerror = () => falha(abre.error);
+  abre.onupgradeneeded = () => ${acao === 'grava'} ? abre.result.createObjectStore('songs', { keyPath: 'id' }) : falha(new Error('O banco sumiu na troca'));
   abre.onsuccess = () => {
     const b = abre.result;
     const t = b.transaction('songs', '${modo}', { durability: 'strict' });
@@ -52,7 +53,9 @@ const banco = (modo, corpo) => `new Promise((ok, falha) => {
   };
 })`;
 
-await tenta('O painel não terminou de abrir', () => avalia("document.body.innerText.length > 100 && indexedDB.databases().then((l) => l.some((b) => b.name === 'slidevivo'))"));
+// Sem chave o programa para na tela dela e nem abre o banco: aí é o teste que o cria, na mesma pasta de dados.
+const PEDE_CHAVE = "document.body.innerText.includes('Sua chave do HolyStage')";
+await tenta('O programa não terminou de abrir', () => avalia(`${PEDE_CHAVE} || (document.body.innerText.length > 100 && indexedDB.databases().then((l) => l.some((b) => b.name === 'slidevivo')))`));
 const versao = await avalia('window.slidevivoDesktop.version');
 if (acao === 'grava') {
   const musica = { id: 'teste-de-troca', title: TITULO, artist: 'Teste', arrangement: [], sections: [{ id: 's1', type: 'verse', label: '', slides: [['linha guardada antes da troca']] }], notes: '', searchText: 'musica do teste de troca teste', updatedAt: Date.now() };
@@ -65,7 +68,7 @@ if (acao === 'grava') {
   const m = await avalia(banco('readonly', "r = t.objectStore('songs').get('teste-de-troca');"));
   if (m?.sections?.[0]?.slides?.[0]?.[0] !== 'linha guardada antes da troca') throw new Error('A música guardada antes da troca sumiu');
   if ((await avalia("localStorage.getItem('slidevivo:teste-de-troca')")) !== '1') throw new Error('Os ajustes guardados antes da troca sumiram');
-  await tenta('O programa não pediu a chave', () => avalia("document.body.innerText.includes('Sua chave do HolyStage')"), 20);
+  await tenta('O programa não pediu a chave', () => avalia(PEDE_CHAVE), 20);
   console.log(`Versão ${versao}: música e ajustes de antes da troca continuam lá`);
 }
 ws.close();

@@ -54,7 +54,8 @@ const banco = (modo, corpo) => `new Promise((ok, falha) => {
 })`;
 
 // Sem chave o programa para na tela dela e nem abre o banco: aí é o teste que o cria, na mesma pasta de dados.
-const PEDE_CHAVE = "document.body.innerText.includes('Sua chave do HolyStage')";
+// Olha o endereço e o campo, não a frase: o título da tela já mudou uma vez e derrubou este teste.
+const PEDE_CHAVE = "(location.href.includes('/entrar') && !!document.querySelector('form input'))";
 await tenta('O programa não terminou de abrir', () => avalia(`${PEDE_CHAVE} || (document.body.innerText.length > 100 && indexedDB.databases().then((l) => l.some((b) => b.name === 'slidevivo')))`));
 const versao = await avalia('window.slidevivoDesktop.version');
 if (acao === 'grava') {

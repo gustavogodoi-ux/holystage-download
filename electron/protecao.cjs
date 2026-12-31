@@ -18,7 +18,7 @@ function isOwn(url) {
 
 /**
  * Política de conteúdo de tudo o que sai de app://. Fica no instalador: um endereço novo aqui
- * só chega a quem instalar de novo. Supabase com curinga porque o projeto do login ainda não existe.
+ * só chega a quem instalar de novo.
  * Libera o mesmo que o site (`vercel.json`), mais o endereço do site; o teste `protecao.test.ts` confere as duas listas.
  */
 const csp = (site) =>
@@ -29,7 +29,7 @@ const csp = (site) =>
     "img-src 'self' blob: data:",
     "media-src 'self' blob:",
     "font-src 'self' data:",
-    `connect-src 'self' ${site} https://lrclib.net https://*.supabase.co`,
+    `connect-src 'self' ${site} https://lrclib.net`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "frame-src 'self'",

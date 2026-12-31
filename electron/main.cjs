@@ -288,7 +288,7 @@ const tell = (state) => {
 
 /** Baixa com teto de tamanho: um site tomado não enche a memória nem o disco. */
 async function get(url, { timeout = 60_000, signal, max = updater.LIMITS.list } = {}) {
-  const res = await updateSession().fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]) });
+  const res = await updateSession().fetch(url, { credentials: 'omit', cache: 'no-store', headers: { accept: '*/*' }, signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]) });
   if (!res.ok) throw new Error(`HTTP ${res.status} em ${url}`);
   const parts = [];
   let size = 0;
